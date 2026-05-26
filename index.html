@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Tally ✦</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    :root{
+      --paper:#f5f0e6;
+      --vellum:#faf6ed;
+      --gold:#b8960c;
+      --bronze:#8a6f00;
+      --brass:#c9b88a;
+      --leather:#a89070;
+      --walnut:#6d5843;
+      --shadow:4px 4px 0px #00000020;
+    }
+
+    *{
+      box-sizing:border-box;
+    }
+
+    body{
+      margin:0;
+      background:var(--paper);
+      font-family:'DotGothic16', monospace;
+      color:var(--walnut);
+    }
+
+    #root{
+      max-width:480px;
+      margin:auto;
+      min-height:100vh;
+      background:var(--vellum);
+      border-left:3px dashed var(--brass);
+      border-right:3px dashed var(--brass);
+      position:relative;
+    }
+
+    header{
+      padding:24px;
+      border-bottom:3px dashed var(--brass);
+      text-align:center;
+      background:var(--paper);
+      position:sticky;
+      top:0;
+      z-index:20;
+    }
+
+    h1{
+      margin:0;
+      font-size:28px;
+      letter-spacing:4px;
+    }
+
+    .sub{
+      margin-top:8px;
+      font-size:12px;
+      opacity:.7;
+    }
+
+    .content{
+      padding:20px;
+      padding-bottom:100px;
+    }
+
+    .card{
+      background:var(--paper);
+      border:2px solid var(--brass);
+      box-shadow:var(--shadow);
+      padding:16px;
+      margin-bottom:16px;
+    }
+
+    .label{
+      font-size:12px;
+      letter-spacing:2px;
+      margin-bottom:10px;
+      color:var(--bronze);
+      text-transform:uppercase;
+    }
+
+    input, textarea, select{
+      width:100%;
+      padding:12px;
+      border:2px solid var(--brass);
+      background:var(--vellum);
+      font-family:'DotGothic16';
+      margin-bottom:12px;
+      font-size:14px;
+    }
+
+    button{
+      width:100%;
+      padding:14px;
+      border:none;
+      background:var(--gold);
+      color:white;
+      font-family:'DotGothic16';
+      cursor:pointer;
+      font-size:14px;
+      box-shadow:var(--shadow);
+    }
+
+    button:hover{
+      opacity:.9;
+    }
+
+    .tabs{
+      position:fixed;
+      bottom:0;
+      left:50%;
+      transform:translateX(-50%);
+      width:100%;
+      max-width:480px;
+      display:flex;
+      background:var(--paper);
+      border-top:3px dashed var(--brass);
+      z-index:100;
+    }
+
+    .tab{
+      flex:1;
+      padding:14px;
+      text-align:center;
+      cursor:pointer;
+      font-size:20px;
+    }
+
+    .tab.active{
+      background:var(--gold);
+      color:white;
+    }
+
+    .entry{
+      border-bottom:2px dashed var(--brass);
+      padding:12px 0;
+    }
+
+    .row{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+    }
+
+    .expense{
+      color:#a63a3a;
+    }
+
+    .income{
+      color:#2f8a4e;
+    }
+
+    .coin{
+      font-size:32px;
+      text-align:center;
+      margin:12px 0;
+      color:var(--gold);
+    }
+
+    .wish-progress{
+      height:16px;
+      background:#ddd;
+      margin-top:10px;
+      border:2px solid var(--brass);
+    }
+
+    .wish-fill{
+      height:100%;
+      background:var(--gold);
+    }
+
+    .review{
+      background:#fff8d9;
+      border:2px dashed var(--gold);
+      padding:12px;
+      margin-top:12px;
+    }
+
+    .capsule{
+      padding:20px;
+      border:2px dashed var(--gold);
+      text-align:center;
+      margin-top:20px;
+      background:#fffaf0;
+      animation:pop .3s ease;
+    }
+
+    @keyframes pop{
+      from{
+        transform:scale(.8);
+        opacity:0;
+      }
+      to{
+        transform:scale(1);
+        opacity:1;
+      }
+    }
+
+    .heatmap{
+      display:grid;
+      grid-template-columns:repeat(7,1fr);
+      gap:6px;
+      margin-top:10px;
+    }
+
+    .heat{
+      width:100%;
+      aspect-ratio:1;
+      background:var(--brass);
+      opacity:.2;
+      border:1px solid var(--bronze);
+    }
+
+    .heat.active{
+      opacity:1;
+    }
+
+    .small{
+      font-size:12px;
+      opacity:.7;
+    }
+
+    .top-number{
+      font-size:36px;
+      text-align:center;
+      margin-top:10px;
+      color:var(--gold);
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="root"></div>
+
+<script type="text/babel">
+
+const { useState, useEffect } = React;
+
+function App(){
+
+  const [tab, setTab] = useState("dashboard");
+
+  const [entries, setEntries] = useState(() => {
+    return JSON.parse(localStorage.getItem("tally_entries") || "[]");
+  });
+
+  const [coins, setCoins] = useState(() => {
+    return Number(localStorage.getItem("tally_coins") || 0);
+  });
+
+  const [wishes, setWishes] = useState(() => {
+    return JSON.parse(localStorage.getItem("tally_wishes") || "[]");
+  });
+
+  const [gachaResult, setGachaResult] = useState("");
+
+  const [form, setForm] = useState({
+    type:"expense",
+    amount:"",
+    note:""
+  });
+
+  const [wishForm, setWishForm] = useState({
+    name:"",
+    target:""
+  });
+
+  useEffect(() => {
+    localStorage.setItem("tally_entries", JSON.stringify(entries));
+  }, [entries]);
+
+  useEffect(() => {
+    localStorage.setItem("tally_coins", coins);
+  }, [coins]);
+
+  useEffect(() => {
+    localStorage.setItem("tally_wishes", JSON.stringify(wishes));
+  }, [wishes]);
+
+  const addEntry = () => {
+
+    if(!form.amount) return;
+
+    const newEntry = {
+      id:Date.now(),
+      ...form,
+      amount:Number(form.amount),
+      date:new Date().toLocaleDateString()
+    };
+
+    setEntries([newEntry, ...entries]);
+
+    setForm({
+      type:"expense",
+      amount:"",
+      note:""
+    });
+
+    setCoins(coins + 1);
+  };
+
+  const totalExpense = entries
+    .filter(e => e.type === "expense")
+    .reduce((a,b)=>a+b.amount,0);
+
+  const totalIncome = entries
+    .filter(e => e.type === "income")
+    .reduce((a,b)=>a+b.amount,0);
+
+  const playGacha = () => {
+
+    if(coins < 5){
+      alert("NOT ENOUGH ✦");
+      return;
+    }
+
+    const rewards = [
+      "A voice message ✦",
+      "New light color ✦",
+      "Ember side story ✦",
+      "Crosstalk new song ✦",
+      "Voucher ✦",
+      "Professor Lux lesson ✦",
+      "A secret ✦"
+    ];
+
+    const random = rewards[Math.floor(Math.random()*rewards.length)];
+
+    setCoins(coins - 5);
+    setGachaResult(random);
+  };
+
+  const addWish = () => {
+
+    if(!wishForm.name || !wishForm.target) return;
+
+    setWishes([
+      ...wishes,
+      {
+        id:Date.now(),
+        name:wishForm.name,
+        target:Number(wishForm.target),
+        saved:0
+      }
+    ]);
+
+    setWishForm({
+      name:"",
+      target:""
+    });
+  };
+
+  const contributeWish = (id) => {
+
+    if(coins <= 0) return;
+
+    setCoins(coins - 1);
+
+    setWishes(wishes.map(w => {
+      if(w.id === id){
+        return {
+          ...w,
+          saved:w.saved + 1
+        };
+      }
+      return w;
+    }));
+  };
+
+  return(
+    <div>
+
+      <header>
+        <h1>TALLY ✦</h1>
+        <div className="sub">
+          IRIS & LUX EXPENSE TRACKER
+        </div>
+      </header>
+
+      <div className="content">
+
+        {tab === "dashboard" && (
+          <div>
+
+            <div className="card">
+              <div className="label">✦ Coin Balance</div>
+              <div className="top-number">{coins}</div>
+            </div>
+
+            <div className="card">
+              <div className="label">Expense</div>
+              <div className="top-number expense">
+                - ${totalExpense}
+              </div>
+            </div>
+
+            <div className="card">
+              <div className="label">Income</div>
+              <div className="top-number income">
+                + ${totalIncome}
+              </div>
+            </div>
+
+            <div className="card">
+              <div className="label">Monthly Heatmap</div>
+
+              <div className="heatmap">
+                {[...Array(35)].map((_,i)=>(
+                  <div
+                    key={i}
+                    className={`heat ${Math.random() > .5 ? "active" : ""}`}
+                  />
+                ))}
+              </div>
+
+            </div>
+
+          </div>
+        )}
+
+        {tab === "log" && (
+          <div className="card">
+
+            <div className="label">New Entry</div>
+
+            <select
+              value={form.type}
+              onChange={(e)=>setForm({...form, type:e.target.value})}
+            >
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+
+            <input
+              placeholder="Amount"
+              type="number"
+              value={form.amount}
+              onChange={(e)=>setForm({...form, amount:e.target.value})}
+            />
+
+            <textarea
+              placeholder="Note..."
+              value={form.note}
+              onChange={(e)=>setForm({...form, note:e.target.value})}
+            />
+
+            <button onClick={addEntry}>
+              SAVE ENTRY
+            </button>
+
+          </div>
+        )}
+
+        {tab === "entries" && (
+          <div className="card">
+
+            <div className="label">Transaction History</div>
+
+            {entries.length === 0 && (
+              <div className="small">
+                No entries yet.
+              </div>
+            )}
+
+            {entries.map(entry => (
+              <div className="entry" key={entry.id}>
+
+                <div className="row">
+                  <div>
+                    <div>{entry.note || "Untitled"}</div>
+                    <div className="small">{entry.date}</div>
+                  </div>
+
+                  <div className={
+                    entry.type === "expense"
+                    ? "expense"
+                    : "income"
+                  }>
+                    {entry.type === "expense" ? "-" : "+"}
+                    ${entry.amount}
+                  </div>
+                </div>
+
+              </div>
+            ))}
+
+          </div>
+        )}
+
+        {tab === "review" && (
+          <div className="card">
+
+            <div className="label">Lux Weekly Review</div>
+
+            <div className="review">
+              ✦ You logged {entries.length} entries.<br/><br/>
+
+              ✦ Lux thinks you're doing well this week.<br/><br/>
+
+              ✦ Remember:
+              experiences > impulse purchases.
+            </div>
+
+            <div className="coin">
+              +{Math.floor(entries.length / 3)} ✦
+            </div>
+
+          </div>
+        )}
+
+        {tab === "gacha" && (
+          <div className="card">
+
+            <div className="label">Gacha Machine</div>
+
+            <div className="small">
+              5 ✦ per play
+            </div>
+
+            <div className="coin">
+              ✦ ✦ ✦
+            </div>
+
+            <button onClick={playGacha}>
+              INSERT COINS
+            </button>
+
+            {gachaResult && (
+              <div className="capsule">
+                {gachaResult}
+              </div>
+            )}
+
+          </div>
+        )}
+
+        {tab === "wishes" && (
+          <div>
+
+            <div className="card">
+
+              <div className="label">Add Wish</div>
+
+              <input
+                placeholder="Wish name"
+                value={wishForm.name}
+                onChange={(e)=>setWishForm({
+                  ...wishForm,
+                  name:e.target.value
+                })}
+              />
+
+              <input
+                type="number"
+                placeholder="Target ✦"
+                value={wishForm.target}
+                onChange={(e)=>setWishForm({
+                  ...wishForm,
+                  target:e.target.value
+                })}
+              />
+
+              <button onClick={addWish}>
+                SAVE WISH
+              </button>
+
+            </div>
+
+            {wishes.map(wish => {
+
+              const progress = (
+                wish.saved / wish.target
+              ) * 100;
+
+              return(
+                <div className="card" key={wish.id}>
+
+                  <div className="row">
+                    <div>{wish.name}</div>
+                    <div>
+                      {wish.saved}/{wish.target} ✦
+                    </div>
+                  </div>
+
+                  <div className="wish-progress">
+                    <div
+                      className="wish-fill"
+                      style={{
+                        width:`${progress}%`
+                      }}
+                    />
+                  </div>
+
+                  <div style={{marginTop:"12px"}}>
+                    <button
+                      onClick={()=>contributeWish(wish.id)}
+                    >
+                      ADD 1 ✦
+                    </button>
+                  </div>
+
+                </div>
+              )
+
+            })}
+
+          </div>
+        )}
+
+      </div>
+
+      <div className="tabs">
+
+        <div
+          className={`tab ${tab==="dashboard" ? "active" : ""}`}
+          onClick={()=>setTab("dashboard")}
+        >
+          ✦
+        </div>
+
+        <div
+          className={`tab ${tab==="log" ? "active" : ""}`}
+          onClick={()=>setTab("log")}
+        >
+          +
+        </div>
+
+        <div
+          className={`tab ${tab==="entries" ? "active" : ""}`}
+          onClick={()=>setTab("entries")}
+        >
+          ≡
+        </div>
+
+        <div
+          className={`tab ${tab==="review" ? "active" : ""}`}
+          onClick={()=>setTab("review")}
+        >
+          ☆
+        </div>
+
+        <div
+          className={`tab ${tab==="gacha" ? "active" : ""}`}
+          onClick={()=>setTab("gacha")}
+        >
+          ◎
+        </div>
+
+        <div
+          className={`tab ${tab==="wishes" ? "active" : ""}`}
+          onClick={()=>setTab("wishes")}
+        >
+          ♡
+        </div>
+
+      </div>
+
+    </div>
+  )
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+
+</script>
+
+</body>
+</html>
